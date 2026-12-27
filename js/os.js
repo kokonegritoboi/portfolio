@@ -435,7 +435,21 @@
         <span id="runner-score">SCORE: 0</span>
         <span id="runner-weapon" class="runner-weapon hidden">ARMA</span>
         <span id="runner-best" class="runner-best">BEST: ${localStorage.getItem("koko_runner_best") || 0}</span>
+        <button id="runner-cheats-btn" class="tool-btn" type="button">CHEATS</button>
         <button id="runner-menu-btn" class="tool-btn" type="button">MENÚ</button>
+      </div>
+      <div id="runner-cheats-panel" class="hidden" style="position:fixed;top:64px;right:18px;z-index:20;display:none;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:rgba(10,14,12,0.92);border:1px solid rgba(198,255,0,0.4);backdrop-filter:blur(10px);min-width:170px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:#eef3ef;">
+        <button id="cheat-god" class="tool-btn" type="button" style="width:100%;text-align:left;">Invencible: OFF</button>
+        <button id="cheat-weapon" class="tool-btn" type="button" style="width:100%;text-align:left;">Arma: OFF</button>
+        <div style="display:flex;gap:4px;">
+          <button class="tool-btn cheat-lvl" data-clvl="0" type="button" style="flex:1;padding:4px 6px;">L1</button>
+          <button class="tool-btn cheat-lvl" data-clvl="1" type="button" style="flex:1;padding:4px 6px;">L2</button>
+          <button class="tool-btn cheat-lvl" data-clvl="2" type="button" style="flex:1;padding:4px 6px;">L3</button>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button id="cheat-skip" class="tool-btn" type="button" style="flex:1;padding:4px 6px;">+900px</button>
+          <button id="cheat-reset" class="tool-btn" type="button" style="flex:1;padding:4px 6px;">Inicio</button>
+        </div>
       </div>
 
       <div class="runner-menu-overlay" id="runner-menu-overlay">
@@ -465,7 +479,7 @@
           <button class="runner-pad-btn runner-pad-jump" data-key="jump" type="button" aria-label="Saltar">▲</button>
         </div>
       </div>
-      <div class="runner-bottom-hint">WASD / Flechas · Espacio saltar · S+Espacio bajar · F/Shift disparar · Esc salir</div>
+      <div class="runner-bottom-hint">WASD / Flechas · Espacio saltar · S+Espacio bajar · E/F disparar · Esc salir</div>
     `;
     document.body.appendChild(overlay);
 
@@ -487,6 +501,23 @@
     const runFw = 56;
     const hurtFw = 54;
     const SAFE_ZONE_X = 560;
+    const GOAL_ENABLED = false;
+    const cheats = { godMode: false };
+    let bgPixelCanvas = null;
+    function getPixelatedBg(img) {
+      if (bgPixelCanvas) return bgPixelCanvas;
+      const bw = Math.max(120, Math.round(img.naturalWidth / 5));
+      const bh = Math.max(40, Math.round(img.naturalHeight / 5));
+      const cv = document.createElement("canvas");
+      cv.width = bw;
+      cv.height = bh;
+      const bctx = cv.getContext("2d");
+      bctx.imageSmoothingEnabled = true;
+      bctx.imageSmoothingQuality = "low";
+      bctx.drawImage(img, 0, 0, bw, bh);
+      bgPixelCanvas = cv;
+      return cv;
+    }
     const imgs = {
       idle: new Image(), run: new Image(), jump: new Image(), hurt: new Image(), crouch: new Image(),
       e1: new Image(), e2: new Image(), e1Hurt: new Image(), e2Hurt: new Image(),
@@ -658,8 +689,8 @@
         // Ground patrolling enemy (clamped outside SAFE_ZONE_X)
         if (rnd() < 0.78) {
           const kind = rnd() < 0.5 ? 0 : 1;
-          const ew = Math.round(runDw * (kind === 0 ? 0.44 : 0.34));
-          const eh = Math.round(dh * (kind === 0 ? 0.36 : 0.48));
+          const ew = Math.round(runDw * (kind === 0 ? 0.44 : 0.46));
+          const eh = Math.round(dh * (kind === 0 ? 0.36 : 0.54));
           const ex = Math.max(SAFE_ZONE_X + 60, x + Math.round(rnd() * 90));
           enemies.push({
             x: ex, y: GROUND_Y - eh, w: ew, h: eh, kind,
@@ -672,8 +703,8 @@
         // Elevated enemy on platforms
         if (rnd() < (0.28 + idx * 0.14)) {
           const kind = rnd() < 0.5 ? 0 : 1;
-          const ew = Math.round(runDw * (kind === 0 ? 0.44 : 0.34));
-          const eh = Math.round(dh * (kind === 0 ? 0.36 : 0.48));
+          const ew = Math.round(runDw * (kind === 0 ? 0.44 : 0.46));
+          const eh = Math.round(dh * (kind === 0 ? 0.36 : 0.54));
           enemies.push({
             x: x + pw / 2 - ew / 2, y: lowY - eh, w: ew, h: eh, kind,
             vx: -lv.enemySpeed * 0.75,
@@ -737,7 +768,7 @@
       if (!p.hasWeapon || p.fireCd > 0) return;
       p.fireCd = 16;
       const bx = p.facing > 0 ? p.x + p.w + 4 : p.x - 16;
-      const by = p.y + p.h * 0.44;
+      const by = p.y + p.h * 0.52;
       bullets.push({ x: bx, y: by, vx: p.facing * 12, life: 70 });
       spawnSparks(bx, by, "#c6ff00", 5);
     }
@@ -765,11 +796,14 @@
           const stripW = Math.round(drawH * aspect);
           const scroll = ((camX * 0.24) % stripW + stripW) % stripW;
           let drawX = -scroll;
+          const pBg = getPixelatedBg(imgs.bg1);
+          ctx.imageSmoothingEnabled = false;
           while (drawX < W + 2) {
-            ctx.drawImage(imgs.bg1, Math.floor(drawX), bgTop, stripW + 1, drawH);
+            ctx.drawImage(pBg, Math.floor(drawX), bgTop, stripW + 1, drawH);
             drawX += stripW;
           }
-          ctx.fillStyle = "rgba(8, 12, 10, 0.20)";
+          ctx.imageSmoothingEnabled = true;
+          ctx.fillStyle = "rgba(8, 12, 10, 0.30)";
           ctx.fillRect(0, bgTop, W, drawH);
         }
       } else if (lv.theme === "airport") {
@@ -1056,9 +1090,9 @@
         ctx.textAlign = "start";
       }
 
-      // Goal flag & portal arch placeholder
+      // Goal flag & portal arch placeholder (disabled for now while testing all 3 backgrounds)
       const gx = Math.round(goalX - camX);
-      if (gx > -80 && gx < W + 80) {
+      if (GOAL_ENABLED && gx > -80 && gx < W + 80) {
         const poleH = Math.round(dh * 1.55);
         ctx.fillStyle = "rgba(198, 255, 0, 0.16)";
         ctx.fillRect(gx - 18, GROUND_Y - Math.round(dh * 1.1), 42, Math.round(dh * 1.1));
@@ -1343,7 +1377,7 @@
         let hit = false;
         for (let j = 0; j < enemies.length; j++) {
           const en = enemies[j];
-          if (en.alive && !en.dying && bl.x > en.x && bl.x < en.x + en.w && bl.y > en.y && bl.y < en.y + en.h) {
+          if (en.alive && !en.dying && bl.x + 12 >= en.x && bl.x - 12 <= en.x + en.w && bl.y + 10 >= en.y && bl.y - 10 <= en.y + en.h) {
             killEnemy(en, 1, 0, "+100");
             hit = true;
             break;
@@ -1525,7 +1559,7 @@
           let hit = false;
           for (let j = 0; j < enemies.length; j++) {
             const en = enemies[j];
-            if (en.alive && !en.dying && bl.x > en.x && bl.x < en.x + en.w && bl.y > en.y && bl.y < en.y + en.h) {
+            if (en.alive && !en.dying && bl.x + 12 >= en.x && bl.x - 12 <= en.x + en.w && bl.y + 10 >= en.y && bl.y - 10 <= en.y + en.h) {
               killEnemy(en, Math.sign(bl.vx) || 1, 100, "+100");
               hit = true;
               break;
@@ -1541,7 +1575,7 @@
         sc = Math.floor(maxWorldX / 10) + bonusScore;
 
         // Check goal reached
-        if (p.x + p.w >= goalX) {
+        if (GOAL_ENABLED && p.x + p.w >= goalX) {
           bonusScore += 500;
           sc += 500;
           const b = Math.max(sc, Number(localStorage.getItem("koko_runner_best") || 0));
@@ -1593,7 +1627,7 @@
               p.vy = -(Math.max(10.8, Math.min(13.8, H * 0.0175)));
               p.onGround = false;
               killEnemy(en, p.facing, 100, "+100");
-            } else if (p.invulnT <= 0) {
+            } else if (p.invulnT <= 0 && !cheats.godMode) {
               if (p.hasWeapon) {
                 p.hasWeapon = false;
                 syncWeaponHud();
@@ -1682,7 +1716,7 @@
       if (e.code === "KeyA" || e.code === "ArrowLeft")  { e.preventDefault(); keys.left = true; }
       if (e.code === "KeyD" || e.code === "ArrowRight") { e.preventDefault(); keys.right = true; }
       if (e.code === "KeyS" || e.code === "ArrowDown")  { e.preventDefault(); keys.down = true; }
-      if (e.code === "KeyF" || e.code === "KeyJ" || e.code === "KeyX" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      if (e.code === "KeyE" || e.code === "KeyF" || e.code === "KeyJ" || e.code === "KeyX") {
         if (mode === "play") { e.preventDefault(); fireWeapon(); }
       }
       if (e.code === "KeyW" || e.code === "ArrowUp" || e.code === "Space") {
@@ -1698,6 +1732,47 @@
       if (e.code === "KeyS" || e.code === "ArrowDown")  keys.down = false;
       if (e.code === "KeyW" || e.code === "ArrowUp" || e.code === "Space") keys.jumpHeld = false;
     }
+
+
+    // CHEATS panel controls (for testing backgrounds, weapons & enemy hits)
+    const cheatsBtn = document.getElementById("runner-cheats-btn");
+    const cheatsPanel = document.getElementById("runner-cheats-panel");
+    const godBtn = document.getElementById("cheat-god");
+    const weapBtn = document.getElementById("cheat-weapon");
+    const skipBtn = document.getElementById("cheat-skip");
+    const resetBtn = document.getElementById("cheat-reset");
+    function syncCheatLabels() {
+      if (godBtn) godBtn.textContent = "Invencible: " + (cheats.godMode ? "ON" : "OFF");
+      if (weapBtn) weapBtn.textContent = "Arma: " + (p.hasWeapon ? "ON" : "OFF");
+    }
+    if (cheatsBtn && cheatsPanel) {
+      cheatsBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const open = cheatsPanel.style.display === "flex";
+        cheatsPanel.style.display = open ? "none" : "flex";
+        cheatsPanel.classList.toggle("hidden", open);
+        syncCheatLabels();
+      });
+      cheatsPanel.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+    }
+    if (godBtn) godBtn.addEventListener("click", () => { cheats.godMode = !cheats.godMode; syncCheatLabels(); });
+    if (weapBtn) weapBtn.addEventListener("click", () => { p.hasWeapon = !p.hasWeapon; syncWeaponHud(); syncCheatLabels(); });
+    overlay.querySelectorAll(".cheat-lvl").forEach(b => {
+      b.addEventListener("click", () => {
+        curLevel = Number(b.dataset.clvl);
+        startLevel(curLevel);
+        syncCheatLabels();
+      });
+    });
+    if (skipBtn) skipBtn.addEventListener("click", () => {
+      if (mode !== "play") startLevel(curLevel);
+      p.x = Math.min(goalX - 60, p.x + 900);
+      camX = Math.max(0, p.x - W * 0.34);
+    });
+    if (resetBtn) resetBtn.addEventListener("click", () => {
+      if (mode !== "play") startLevel(curLevel);
+      p.x = 120; p.y = GROUND_Y - p.h; camX = 0;
+    });
 
     overlay.querySelectorAll(".runner-lvl-btn").forEach(btn => {
       btn.addEventListener("click", () => {
