@@ -27,6 +27,8 @@
     e1: new Image(),
     e2: new Image(),
     plat: new Image(),
+    pole: new Image(),
+    base: new Image(),
   };
   tvAssets.bg.src = "assets/runner/bg-level1.webp?v=1";
   tvAssets.street.src = "assets/runner/street-ground.webp?v=2";
@@ -35,6 +37,8 @@
   tvAssets.e1.src = "assets/runner/enemy1-walk.png?v=1";
   tvAssets.e2.src = "assets/runner/enemy2-walk.png?v=1";
   tvAssets.plat.src = "assets/runner/plat-1.png?v=1";
+  tvAssets.pole.src = "assets/runner/plat-pole.png?v=1";
+  tvAssets.base.src = "assets/runner/plat-base.png?v=1";
 
   const useMaps = DATA.assets.useMaps !== false;
   const hasNightTex = Boolean(DATA.assets.roomColorNight);
@@ -916,8 +920,8 @@
     if (tvAssets.bg.complete && tvAssets.bg.naturalWidth > 0) {
       if (!tvAssets.bgPix) {
         const cv = document.createElement("canvas");
-        cv.width = Math.max(120, Math.round(tvAssets.bg.naturalWidth / 5));
-        cv.height = Math.max(40, Math.round(tvAssets.bg.naturalHeight / 5));
+        cv.width = Math.max(240, Math.round(tvAssets.bg.naturalWidth / 2.6));
+        cv.height = Math.max(80, Math.round(tvAssets.bg.naturalHeight / 2.6));
         cv.getContext("2d").drawImage(tvAssets.bg, 0, 0, cv.width, cv.height);
         tvAssets.bgPix = cv;
       }
@@ -929,7 +933,7 @@
       for (let bx = -scroll; bx < W + 2; bx += stripW) {
         tvCtx.drawImage(tvAssets.bgPix, Math.floor(bx), bgTop, stripW + 1, bgH);
       }
-      tvCtx.fillStyle = "rgba(8, 12, 10, 0.30)";
+      tvCtx.fillStyle = "rgba(5, 8, 7, 0.52)";
       tvCtx.fillRect(0, bgTop, W, bgH);
     }
 
@@ -952,6 +956,17 @@
     const platPeriod = 540;
     const platX = W - ((t * 145) % platPeriod) + 40;
     const platY = groundY - 68;
+    const tvPoleX = Math.floor(platX) + 42;
+    if (tvAssets.pole.complete && tvAssets.pole.naturalWidth > 0) {
+      tvCtx.imageSmoothingEnabled = false;
+      tvCtx.drawImage(tvAssets.pole, tvPoleX - 6, platY + 14, 12, Math.max(0, groundY - (platY + 14)));
+    } else {
+      tvCtx.fillStyle = "#3a3e40";
+      tvCtx.fillRect(tvPoleX - 4, platY + 14, 8, Math.max(0, groundY - (platY + 14)));
+    }
+    if (tvAssets.base.complete && tvAssets.base.naturalWidth > 0) {
+      tvCtx.drawImage(tvAssets.base, tvPoleX - 15, groundY - 9, 30, 12);
+    }
     if (tvAssets.plat.complete && tvAssets.plat.naturalWidth > 0) {
       tvCtx.imageSmoothingEnabled = false;
       tvCtx.drawImage(tvAssets.plat, Math.floor(platX), platY, 84, 22);
