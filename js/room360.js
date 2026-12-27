@@ -17,6 +17,25 @@
 
   const PI = Math.PI;
   const TWO_PI = Math.PI * 2;
+
+  // Preload real RUNNER.app preview sprites for the 360° room TV screen
+  const tvAssets = {
+    bg: new Image(),
+    street: new Image(),
+    run: new Image(),
+    jump: new Image(),
+    e1: new Image(),
+    e2: new Image(),
+    plat: new Image(),
+  };
+  tvAssets.bg.src = "assets/runner/bg-level1.webp?v=1";
+  tvAssets.street.src = "assets/runner/street-ground.webp?v=2";
+  tvAssets.run.src = "assets/runner/koko-run.png?v=3";
+  tvAssets.jump.src = "assets/runner/koko-jump.png?v=2";
+  tvAssets.e1.src = "assets/runner/enemy1-walk.png?v=1";
+  tvAssets.e2.src = "assets/runner/enemy2-walk.png?v=1";
+  tvAssets.plat.src = "assets/runner/plat-1.png?v=1";
+
   const useMaps = DATA.assets.useMaps !== false;
   const hasNightTex = Boolean(DATA.assets.roomColorNight);
   const bandHalfLatDeg = DATA.assets.bandHalfLatDeg || 90;
@@ -875,24 +894,6 @@
     }
   }
 
-  // Preload real RUNNER.app preview sprites for the 360° room TV screen
-  const tvAssets = {
-    bg: new Image(),
-    street: new Image(),
-    run: new Image(),
-    jump: new Image(),
-    e1: new Image(),
-    e2: new Image(),
-    plat: new Image(),
-  };
-  tvAssets.bg.src = "assets/runner/bg-level1.webp?v=1";
-  tvAssets.street.src = "assets/runner/street-ground.webp?v=2";
-  tvAssets.run.src = "assets/runner/koko-run.png?v=3";
-  tvAssets.jump.src = "assets/runner/koko-jump.png?v=2";
-  tvAssets.e1.src = "assets/runner/enemy1-walk.png?v=1";
-  tvAssets.e2.src = "assets/runner/enemy2-walk.png?v=1";
-  tvAssets.plat.src = "assets/runner/plat-1.png?v=1";
-
   function drawTvScreenCanvas() {
     if (!tvCtx || !tvCanvas) return;
     const W = tvCanvas.width, H = tvCanvas.height;
@@ -999,7 +1000,7 @@
     });
 
     // Real KOKO sprite running/jumping on the street
-    const pImg = jumpH > 8 && tvAssets.jump.complete ? tvAssets.jump : tvAssets.run;
+    const pImg = jumpH > 8 && tvAssets.jump.complete && tvAssets.jump.naturalWidth > 0 ? tvAssets.jump : tvAssets.run;
     if (pImg.complete && pImg.naturalWidth > 0) {
       const pf = jumpH > 8 ? 3 : Math.floor(t * 12) % 8;
       tvCtx.drawImage(pImg, pf * 56, 0, 56, 76, runnerX - 24, Math.round(groundY - spH + 6 - jumpH), spW, spH);
