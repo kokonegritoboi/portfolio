@@ -875,113 +875,155 @@
     }
   }
 
+  // Preload real RUNNER.app preview sprites for the 360° room TV screen
+  const tvAssets = {
+    bg: new Image(),
+    street: new Image(),
+    run: new Image(),
+    jump: new Image(),
+    e1: new Image(),
+    e2: new Image(),
+    plat: new Image(),
+  };
+  tvAssets.bg.src = "assets/runner/bg-level1.webp?v=1";
+  tvAssets.street.src = "assets/runner/street-ground.webp?v=2";
+  tvAssets.run.src = "assets/runner/koko-run.png?v=3";
+  tvAssets.jump.src = "assets/runner/koko-jump.png?v=2";
+  tvAssets.e1.src = "assets/runner/enemy1-walk.png?v=1";
+  tvAssets.e2.src = "assets/runner/enemy2-walk.png?v=1";
+  tvAssets.plat.src = "assets/runner/plat-1.png?v=1";
+
   function drawTvScreenCanvas() {
     if (!tvCtx || !tvCanvas) return;
     const W = tvCanvas.width, H = tvCanvas.height;
     const t = performance.now() * 0.001;
+    const groundY = Math.round(H * 0.77);
 
-    // Brutalist dark arcade sky
-    const bg = tvCtx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#090c12");
-    bg.addColorStop(0.62, "#101a24");
-    bg.addColorStop(1, "#0a1412");
-    tvCtx.fillStyle = bg;
+    // Sky backdrop
+    const sky = tvCtx.createLinearGradient(0, 0, 0, groundY);
+    sky.addColorStop(0, "#0b1110");
+    sky.addColorStop(1, "#141d19");
+    tvCtx.fillStyle = sky;
     tvCtx.fillRect(0, 0, W, H);
 
-    // Subtle glowing horizon sun/moon
-    const sunG = tvCtx.createRadialGradient(W * 0.72, H * 0.52, 8, W * 0.72, H * 0.52, 115);
-    sunG.addColorStop(0, "rgba(139, 230, 213, 0.34)");
-    sunG.addColorStop(0.5, "rgba(212, 246, 91, 0.12)");
-    sunG.addColorStop(1, "rgba(0,0,0,0)");
-    tvCtx.fillStyle = sunG;
-    tvCtx.fillRect(0, 0, W, H);
+    // Street tile dimensions (player visually walks ON the gray asphalt lane)
+    const gh = Math.round(H * 0.31);
+    const streetTop = groundY - Math.round(gh * 0.21);
+    const bgBottom = streetTop + Math.round(gh * 0.05);
 
-    // Scrolling perspective floor grid
-    const horizonY = H * 0.70;
-    tvCtx.strokeStyle = "rgba(139, 230, 213, 0.24)";
-    tvCtx.lineWidth = 1.2;
-    for (let i = 0; i < 6; i++) {
-      const f = ((i / 6) + (t * 0.45)) % 1;
-      const gy = horizonY + f * f * (H - horizonY);
-      tvCtx.beginPath(); tvCtx.moveTo(0, gy); tvCtx.lineTo(W, gy); tvCtx.stroke();
+    // Single ordered panoramic background (bg-1 -> bg-2 -> bg-3)
+    if (tvAssets.bg.complete && tvAssets.bg.naturalWidth > 0) {
+      const bgH = Math.round(bgBottom * 0.94);
+      const bgTop = bgBottom - bgH;
+      const stripW = Math.round(bgH * (tvAssets.bg.naturalWidth / tvAssets.bg.naturalHeight));
+      const scroll = ((t * 44) % stripW + stripW) % stripW;
+      tvCtx.imageSmoothingEnabled = true;
+      for (let bx = -scroll; bx < W + 2; bx += stripW) {
+        tvCtx.drawImage(tvAssets.bg, Math.floor(bx), bgTop, stripW + 1, bgH);
+      }
+      tvCtx.fillStyle = "rgba(8, 12, 10, 0.20)";
+      tvCtx.fillRect(0, bgTop, W, bgH);
     }
-    const scrollOff = (t * 140) % 48;
-    for (let x = -48; x <= W + 48; x += 48) {
-      const bx = x - scrollOff;
+
+    // New street ground strip (cropped sidewalk + asphalt + cracked edge + dirt)
+    if (tvAssets.street.complete && tvAssets.street.naturalWidth > 0) {
+      const gw = Math.round(gh * (tvAssets.street.naturalWidth / tvAssets.street.naturalHeight));
+      const off = ((t * 145) % gw + gw) % gw;
+      tvCtx.fillStyle = "#51311b";
+      tvCtx.fillRect(0, streetTop + gh - 3, W, H - (streetTop + gh - 3));
+      tvCtx.imageSmoothingEnabled = true;
+      for (let tx = -off; tx < W + gw; tx += gw) {
+        tvCtx.drawImage(tvAssets.street, Math.floor(tx), streetTop, gw + 1, gh);
+      }
+    } else {
+      tvCtx.fillStyle = "#2b3033";
+      tvCtx.fillRect(0, groundY, W, H - groundY);
+    }
+
+    // Floating platform & "?" block scrolling across
+    const platPeriod = 540;
+    const platX = W - ((t * 145) % platPeriod) + 40;
+    const platY = groundY - 68;
+    if (tvAssets.plat.complete && tvAssets.plat.naturalWidth > 0) {
+      tvCtx.imageSmoothingEnabled = false;
+      tvCtx.drawImage(tvAssets.plat, Math.floor(platX), platY, 84, 22);
+    } else {
+      tvCtx.fillStyle = "#3b4248";
+      tvCtx.fillRect(platX, platY, 84, 20);
+    }
+    const qx = platX + 102;
+    const qy = platY - 24;
+    const qBounce = Math.sin(t * 5) * 2;
+    tvCtx.fillStyle = "#f2b830";
+    tvCtx.fillRect(qx, qy + qBounce, 22, 22);
+    tvCtx.strokeStyle = "#5e3d06";
+    tvCtx.lineWidth = 2;
+    tvCtx.strokeRect(qx, qy + qBounce, 22, 22);
+    tvCtx.fillStyle = "#3b2402";
+    tvCtx.font = "800 14px 'JetBrains Mono', monospace";
+    tvCtx.textAlign = "center";
+    tvCtx.fillText("?", qx + 11, qy + qBounce + 16);
+
+    // Coins on arc
+    for (let i = 0; i < 3; i++) {
+      const cx = platX + 16 + i * 26;
+      const cy = platY - 14 - Math.sin((i / 2) * PI) * 14 + Math.sin(t * 6 + i) * 2;
+      tvCtx.fillStyle = "#ffd94a";
       tvCtx.beginPath();
-      tvCtx.moveTo(W * 0.5 + (bx - W * 0.5) * 0.32, horizonY);
-      tvCtx.lineTo(bx, H);
-      tvCtx.stroke();
+      tvCtx.arc(cx, cy, 5.5, 0, TWO_PI);
+      tvCtx.fill();
     }
 
-    // Horizon laser bar
-    tvCtx.fillStyle = "#d4f65b";
-    tvCtx.fillRect(0, horizonY - 2, W, 3.5);
-
-    // Obstacles scrolling left
-    const obsSpeed = 195;
-    const period = 360;
-    const obs1X = W - ((t * obsSpeed) % period);
-    const obs2X = W - (((t * obsSpeed) + 190) % period);
-    const runnerX = 112;
-
-    // Jump arc when an obstacle approaches the runner
-    let jumpH = 0;
-    [obs1X, obs2X].forEach(ox => {
-      const dist = ox - runnerX;
-      if (dist > -45 && dist < 85) {
-        const u = 1.0 - Math.abs((dist - 20) / 65);
-        if (u > 0) jumpH = Math.max(jumpH, Math.sin(u * PI * 0.85) * 68);
+    // Scrolling enemies (real sprite sheets, facing left)
+    const runnerX = 110;
+    const ePeriod = 460;
+    const e1X = W - ((t * 175) % ePeriod) + 30;
+    const e2X = W - (((t * 175) + 230) % ePeriod) + 30;
+    const eFrame = Math.floor(t * 11) % 8;
+    const spH = 66, spW = 49; // 56x76 aspect preserved
+    tvCtx.imageSmoothingEnabled = false;
+    [[e1X, tvAssets.e1], [e2X, tvAssets.e2]].forEach(([ex, img]) => {
+      if (img.complete && img.naturalWidth > 0) {
+        tvCtx.drawImage(img, eFrame * 56, 0, 56, 76, Math.round(ex), groundY - spH + 6, spW, spH);
       }
     });
 
-    // Draw obstacles
-    [[obs1X, 26, 38, "#ff6b6b"], [obs2X, 22, 28, "#8be6d5"]].forEach(([ox, ow, oh, col]) => {
-      tvCtx.save();
-      tvCtx.fillStyle = col;
-      tvCtx.shadowColor = col;
-      tvCtx.shadowBlur = 12;
-      tvCtx.beginPath();
-      tvCtx.roundRect(ox, horizonY - oh - 2, ow, oh, 6);
-      tvCtx.fill();
-      tvCtx.restore();
+    // Player jump arc when an enemy approaches
+    let jumpH = 0;
+    [e1X, e2X].forEach(ex => {
+      const dist = ex - runnerX;
+      if (dist > -36 && dist < 82) {
+        const u = 1.0 - Math.abs((dist - 22) / 59);
+        if (u > 0) jumpH = Math.max(jumpH, Math.sin(u * PI * 0.85) * 62);
+      }
     });
 
-    // Mini running orb player
-    const ry = horizonY - 22 - jumpH;
-    tvCtx.save();
-    tvCtx.fillStyle = "#d4f65b";
-    tvCtx.shadowColor = "#d4f65b";
-    tvCtx.shadowBlur = 18;
-    tvCtx.beginPath();
-    tvCtx.arc(runnerX, ry, 18, 0, TWO_PI);
-    tvCtx.fill();
-    tvCtx.shadowBlur = 0;
-    tvCtx.fillStyle = "#0b0d09";
-    tvCtx.fillRect(runnerX + 3, ry - 6, 4.5, 9);
-    tvCtx.fillRect(runnerX + 10, ry - 6, 4.5, 9);
-    tvCtx.restore();
+    // Real KOKO sprite running/jumping on the street
+    const pImg = jumpH > 8 && tvAssets.jump.complete ? tvAssets.jump : tvAssets.run;
+    if (pImg.complete && pImg.naturalWidth > 0) {
+      const pf = jumpH > 8 ? 3 : Math.floor(t * 12) % 8;
+      tvCtx.drawImage(pImg, pf * 56, 0, 56, 76, runnerX - 24, Math.round(groundY - spH + 6 - jumpH), spW, spH);
+    }
 
-    // HUD: RUNNER.app title + live score
-    tvCtx.fillStyle = "rgba(255,255,255,0.92)";
-    tvCtx.font = "800 26px 'Unbounded', 'Plus Jakarta Sans', sans-serif";
+    // Minimal HUD
+    tvCtx.fillStyle = "rgba(0,0,0,0.42)";
+    tvCtx.fillRect(0, 0, W, 34);
     tvCtx.textAlign = "left";
-    tvCtx.fillText("RUNNER", 28, 48);
-    tvCtx.fillStyle = "#d4f65b";
-    tvCtx.font = "700 13px 'JetBrains Mono', monospace";
-    tvCtx.fillText(".APP  //  CLICK PARA JUGAR", 28, 70);
+    tvCtx.fillStyle = "#ffffff";
+    tvCtx.font = "800 15px 'Unbounded', 'Plus Jakarta Sans', sans-serif";
+    tvCtx.fillText("RUNNER.app", 16, 22);
+    tvCtx.fillStyle = "#c6ff00";
+    tvCtx.font = "700 10px 'JetBrains Mono', monospace";
+    tvCtx.fillText("TOCA PARA JUGAR", 150, 21);
 
-    const score = String(Math.floor(t * 28) % 99999).padStart(5, "0");
+    const score = String(Math.floor(t * 42) % 99999).padStart(5, "0");
     tvCtx.textAlign = "right";
     tvCtx.fillStyle = "#8be6d5";
-    tvCtx.font = "700 20px 'JetBrains Mono', monospace";
-    tvCtx.fillText(score, W - 28, 48);
-    tvCtx.fillStyle = "rgba(255,255,255,0.5)";
-    tvCtx.font = "600 11px 'JetBrains Mono', monospace";
-    tvCtx.fillText("LIVE ARCADE", W - 28, 66);
+    tvCtx.font = "700 14px 'JetBrains Mono', monospace";
+    tvCtx.fillText(score, W - 16, 22);
 
     // Subtle CRT scanlines
-    tvCtx.fillStyle = "rgba(255,255,255,0.032)";
+    tvCtx.fillStyle = "rgba(255,255,255,0.03)";
     for (let y = 0; y < H; y += 6) {
       tvCtx.fillRect(0, y, W, 1.5);
     }
