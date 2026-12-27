@@ -912,17 +912,24 @@
     const streetTop = groundY - Math.round(gh * 0.21);
     const bgBottom = streetTop + Math.round(gh * 0.05);
 
-    // Single ordered panoramic background (bg-1 -> bg-2 -> bg-3)
+    // Single ordered panoramic background (intentionally pixelated/diffused)
     if (tvAssets.bg.complete && tvAssets.bg.naturalWidth > 0) {
+      if (!tvAssets.bgPix) {
+        const cv = document.createElement("canvas");
+        cv.width = Math.max(120, Math.round(tvAssets.bg.naturalWidth / 5));
+        cv.height = Math.max(40, Math.round(tvAssets.bg.naturalHeight / 5));
+        cv.getContext("2d").drawImage(tvAssets.bg, 0, 0, cv.width, cv.height);
+        tvAssets.bgPix = cv;
+      }
       const bgH = Math.round(bgBottom * 0.94);
       const bgTop = bgBottom - bgH;
       const stripW = Math.round(bgH * (tvAssets.bg.naturalWidth / tvAssets.bg.naturalHeight));
       const scroll = ((t * 44) % stripW + stripW) % stripW;
-      tvCtx.imageSmoothingEnabled = true;
+      tvCtx.imageSmoothingEnabled = false;
       for (let bx = -scroll; bx < W + 2; bx += stripW) {
-        tvCtx.drawImage(tvAssets.bg, Math.floor(bx), bgTop, stripW + 1, bgH);
+        tvCtx.drawImage(tvAssets.bgPix, Math.floor(bx), bgTop, stripW + 1, bgH);
       }
-      tvCtx.fillStyle = "rgba(8, 12, 10, 0.20)";
+      tvCtx.fillStyle = "rgba(8, 12, 10, 0.30)";
       tvCtx.fillRect(0, bgTop, W, bgH);
     }
 
