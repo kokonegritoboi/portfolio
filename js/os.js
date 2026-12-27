@@ -506,8 +506,8 @@
     let bgPixelCanvas = null;
     function getPixelatedBg(img) {
       if (bgPixelCanvas) return bgPixelCanvas;
-      const bw = Math.max(120, Math.round(img.naturalWidth / 5));
-      const bh = Math.max(40, Math.round(img.naturalHeight / 5));
+      const bw = Math.max(240, Math.round(img.naturalWidth / 2.6));
+      const bh = Math.max(80, Math.round(img.naturalHeight / 2.6));
       const cv = document.createElement("canvas");
       cv.width = bw;
       cv.height = bh;
@@ -522,7 +522,7 @@
       idle: new Image(), run: new Image(), jump: new Image(), hurt: new Image(), crouch: new Image(),
       e1: new Image(), e2: new Image(), e1Hurt: new Image(), e2Hurt: new Image(),
       bg1: new Image(), bg2: new Image(), bg3: new Image(),
-      street: new Image(), p1: new Image(), p2: new Image(), p3: new Image(),
+      street: new Image(), p1: new Image(), p2: new Image(), p3: new Image(), pPole: new Image(), pBase: new Image(),
     };
     imgs.idle.src   = "assets/runner/koko-idle.png?v=2";
     imgs.run.src    = "assets/runner/koko-run.png?v=3";
@@ -538,6 +538,8 @@
     imgs.p1.src     = "assets/runner/plat-1.png?v=1";
     imgs.p2.src     = "assets/runner/plat-2.png?v=1";
     imgs.p3.src     = "assets/runner/plat-3.png?v=1";
+    imgs.pPole.src  = "assets/runner/plat-pole.png?v=1";
+    imgs.pBase.src  = "assets/runner/plat-base.png?v=1";
     const bgList = [imgs.bg1, imgs.bg2, imgs.bg3];
     const platTiles = [imgs.p1, imgs.p2, imgs.p3];
 
@@ -803,7 +805,7 @@
             drawX += stripW;
           }
           ctx.imageSmoothingEnabled = true;
-          ctx.fillStyle = "rgba(8, 12, 10, 0.30)";
+          ctx.fillStyle = "rgba(5, 8, 7, 0.52)";
           ctx.fillRect(0, bgTop, W, drawH);
         }
       } else if (lv.theme === "airport") {
@@ -1041,11 +1043,39 @@
         ctx.restore();
       }
 
-      // Floating platforms: plat-1/2/3 ONLY for Level 1, themed shapes for L2/L3
+      // Supported platforms: vertical poles + floor bases down to GROUND_Y (no floating)
       for (let i = 0; i < platforms.length; i++) {
         const pl = platforms[i];
         const sx = Math.round(pl.x - camX);
-        if (sx + pl.w < -40 || sx > W + 40) continue;
+        if (sx + pl.w < -48 || sx > W + 48) continue;
+        const poleTop = pl.y + Math.max(10, pl.h - 10);
+        const poleH = Math.max(0, GROUND_Y - poleTop);
+        const poleXs = pl.w >= 140
+          ? [sx + Math.round(pl.w * 0.22), sx + Math.round(pl.w * 0.78)]
+          : [sx + Math.round(pl.w * 0.5)];
+
+        for (let pi = 0; pi < poleXs.length; pi++) {
+          const px = poleXs[pi];
+          if (lv.theme === "street" && imgs.pPole.complete && imgs.pPole.naturalWidth > 0) {
+            const pw = 16;
+            const segH = Math.round(pw * (imgs.pPole.naturalHeight / imgs.pPole.naturalWidth));
+            for (let py = poleTop; py < GROUND_Y; py += segH) {
+              const drawSeg = Math.min(segH, GROUND_Y - py);
+              ctx.drawImage(imgs.pPole, 0, 0, imgs.pPole.naturalWidth, Math.round(imgs.pPole.naturalHeight * (drawSeg / segH)), px - pw / 2, py, pw, drawSeg);
+            }
+            if (imgs.pBase.complete && imgs.pBase.naturalWidth > 0) {
+              const bw = 38;
+              const bh = Math.round(bw * (imgs.pBase.naturalHeight / imgs.pBase.naturalWidth));
+              ctx.drawImage(imgs.pBase, px - bw / 2, GROUND_Y - bh + 4, bw, bh);
+            }
+          } else {
+            ctx.fillStyle = lv.theme === "airport" ? "#2f3e4d" : "#4a2420";
+            ctx.fillRect(px - 6, poleTop, 12, poleH);
+            ctx.fillStyle = lv.theme === "airport" ? "#566b7f" : "#7c3f34";
+            ctx.fillRect(px - 18, GROUND_Y - 10, 36, 12);
+          }
+        }
+
         if (lv.theme === "street") {
           const tImg = platTiles[pl.tile];
           if (tImg && tImg.complete && tImg.naturalWidth > 0) {
