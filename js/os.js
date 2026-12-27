@@ -544,7 +544,7 @@
     const platTiles = [imgs.p1, imgs.p2, imgs.p3];
 
     const LEVELS = [
-      { name: "Calle",      theme: "street",  length: 4600, enemySpeed: 1.5,  density: 1.05 },
+      { name: "Calle",      theme: "street",  length: 7200, enemySpeed: 1.5,  density: 1.05 },
       { name: "Aeropuerto", theme: "airport", length: 5200, enemySpeed: 1.85, density: 1.2 },
       { name: "México",     theme: "mexico",  length: 6000, enemySpeed: 2.2,  density: 1.35 },
     ];
@@ -795,15 +795,13 @@
           const drawH = Math.round(bgBottom * 0.94);
           const bgTop = bgBottom - drawH;
           const aspect = imgs.bg1.naturalWidth / imgs.bg1.naturalHeight;
-          const stripW = Math.round(drawH * aspect);
-          const scroll = ((camX * 0.24) % stripW + stripW) % stripW;
-          let drawX = -scroll;
+          const stripW = Math.max(W, Math.round(drawH * aspect));
+          const maxCam = Math.max(1, goalX - W);
+          const prog = Math.max(0, Math.min(1, camX / maxCam));
+          const scroll = prog * Math.max(0, stripW - W);
           const pBg = getPixelatedBg(imgs.bg1);
           ctx.imageSmoothingEnabled = false;
-          while (drawX < W + 2) {
-            ctx.drawImage(pBg, Math.floor(drawX), bgTop, stripW + 1, drawH);
-            drawX += stripW;
-          }
+          ctx.drawImage(pBg, Math.floor(-scroll), bgTop, stripW + 1, drawH);
           ctx.imageSmoothingEnabled = true;
           ctx.fillStyle = "rgba(5, 8, 7, 0.52)";
           ctx.fillRect(0, bgTop, W, drawH);
@@ -1484,7 +1482,7 @@
           p.vx *= p.onGround ? 0.68 : 0.88;
           if (Math.abs(p.vx) < 0.08) p.vx = 0;
         }
-        p.x = Math.max(24, Math.min(goalX + 40, p.x + p.vx));
+        p.x = Math.max(24, Math.min(goalX - p.w, p.x + p.vx));
 
         const prevBottom = p.y + p.h;
         const prevTop = p.y;
@@ -1599,7 +1597,7 @@
         }
 
         // Camera smoothly follows player forward/backward
-        const desiredCam = Math.max(0, Math.min(goalX - W * 0.6, p.x - W * 0.34));
+        const desiredCam = Math.max(0, Math.min(Math.max(0, goalX - W), p.x - W * 0.34));
         camX += (desiredCam - camX) * 0.2;
         if (p.x > maxWorldX) maxWorldX = p.x;
         sc = Math.floor(maxWorldX / 10) + bonusScore;
@@ -1796,7 +1794,7 @@
     });
     if (skipBtn) skipBtn.addEventListener("click", () => {
       if (mode !== "play") startLevel(curLevel);
-      p.x = Math.min(goalX - 60, p.x + 900);
+      p.x = Math.min(goalX - p.w, p.x + 900);
       camX = Math.max(0, p.x - W * 0.34);
     });
     if (resetBtn) resetBtn.addEventListener("click", () => {
