@@ -502,10 +502,8 @@
     imgs.e2.src     = "assets/runner/enemy2-walk.png?v=1";
     imgs.e1Hurt.src = "assets/runner/enemy1-hurt.png?v=1";
     imgs.e2Hurt.src = "assets/runner/enemy2-hurt.png?v=1";
-    imgs.bg1.src    = "assets/runner/bg-1.webp?v=2";
-    imgs.bg2.src    = "assets/runner/bg-2.webp?v=2";
-    imgs.bg3.src    = "assets/runner/bg-3.webp?v=2";
-    imgs.street.src = "assets/runner/street-ground.webp?v=1";
+    imgs.bg1.src    = "assets/runner/bg-level1.webp?v=1";
+    imgs.street.src = "assets/runner/street-ground.webp?v=2";
     imgs.p1.src     = "assets/runner/plat-1.png?v=1";
     imgs.p2.src     = "assets/runner/plat-2.png?v=1";
     imgs.p3.src     = "assets/runner/plat-3.png?v=1";
@@ -513,9 +511,9 @@
     const platTiles = [imgs.p1, imgs.p2, imgs.p3];
 
     const LEVELS = [
-      { name: "Calle",      theme: "street",  length: 2400, enemySpeed: 1.45, density: 1.0 },
-      { name: "Aeropuerto", theme: "airport", length: 2800, enemySpeed: 1.85, density: 1.2 },
-      { name: "México",     theme: "mexico",  length: 3400, enemySpeed: 2.2,  density: 1.4 },
+      { name: "Calle",      theme: "street",  length: 4600, enemySpeed: 1.5,  density: 1.05 },
+      { name: "Aeropuerto", theme: "airport", length: 5200, enemySpeed: 1.85, density: 1.2 },
+      { name: "México",     theme: "mexico",  length: 6000, enemySpeed: 2.2,  density: 1.35 },
     ];
     let curLevel = 0;
 
@@ -757,23 +755,21 @@
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, W, GROUND_Y);
 
-        const ready = bgList.every(b => b && b.complete && b.naturalWidth > 0);
-        if (ready) {
-          const drawH = Math.round(GROUND_Y * 0.94);
-          const bgTop = GROUND_Y - drawH;
-          const aspect = bgList[0].naturalWidth / bgList[0].naturalHeight;
-          const tileW = Math.round(drawH * aspect);
-          const stripW = tileW * bgList.length;
-          const scroll = ((camX * 0.22) % stripW + stripW) % stripW;
-          const firstIdx = Math.floor(scroll / tileW);
-          let drawX = -(scroll - firstIdx * tileW);
-          let idx = firstIdx % bgList.length;
+        if (imgs.bg1.complete && imgs.bg1.naturalWidth > 0) {
+          const ghStreet = Math.max(132, Math.min(205, Math.round((H - GROUND_Y) * 1.25)));
+          const streetTop = GROUND_Y - Math.round(ghStreet * 0.21);
+          const bgBottom = streetTop + Math.round(ghStreet * 0.05);
+          const drawH = Math.round(bgBottom * 0.94);
+          const bgTop = bgBottom - drawH;
+          const aspect = imgs.bg1.naturalWidth / imgs.bg1.naturalHeight;
+          const stripW = Math.round(drawH * aspect);
+          const scroll = ((camX * 0.24) % stripW + stripW) % stripW;
+          let drawX = -scroll;
           while (drawX < W + 2) {
-            ctx.drawImage(bgList[idx], Math.floor(drawX), bgTop, tileW + 1, drawH);
-            drawX += tileW;
-            idx = (idx + 1) % bgList.length;
+            ctx.drawImage(imgs.bg1, Math.floor(drawX), bgTop, stripW + 1, drawH);
+            drawX += stripW;
           }
-          ctx.fillStyle = "rgba(8, 12, 10, 0.22)";
+          ctx.fillStyle = "rgba(8, 12, 10, 0.20)";
           ctx.fillRect(0, bgTop, W, drawH);
         }
       } else if (lv.theme === "airport") {
@@ -955,16 +951,18 @@
 
       // Ground strip
       if (lv.theme === "street") {
-        ctx.fillStyle = "#16181a";
-        ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
         if (imgs.street.complete && imgs.street.naturalWidth > 0) {
-          const gh = Math.max(76, Math.min(130, H - GROUND_Y));
+          const gh = Math.max(132, Math.min(205, Math.round((H - GROUND_Y) * 1.25)));
+          const streetTop = GROUND_Y - Math.round(gh * 0.21);
           const gw = Math.round(gh * (imgs.street.naturalWidth / imgs.street.naturalHeight));
           const off = ((Math.floor(camX) % gw) + gw) % gw;
+          // Fill deep dirt beneath the tile so tall screens never show a gap
+          ctx.fillStyle = "#51311b";
+          ctx.fillRect(0, streetTop + gh - 4, W, Math.max(0, H - (streetTop + gh - 4)));
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = "medium";
           for (let tx = -off; tx < W + gw; tx += gw) {
-            ctx.drawImage(imgs.street, Math.floor(tx), GROUND_Y, gw + 1, gh);
+            ctx.drawImage(imgs.street, Math.floor(tx), streetTop, gw + 1, gh);
           }
           ctx.imageSmoothingEnabled = false;
         } else {
@@ -1162,7 +1160,7 @@
           if (hImg.complete && hImg.naturalWidth > 0) {
             const ex = Math.round((sx + en.w / 2 - runDw / 2) * dpr) / dpr;
             const ey = Math.round((en.y + en.h - dh + hop) * dpr) / dpr + pxStep;
-            drawSpriteMirrored(hImg, hf * runFw, 0, runFw, SPR.fh, ex, ey, runDw, dh, en.knockDir > 0);
+            drawSpriteMirrored(hImg, hf * runFw, 0, runFw, SPR.fh, ex, ey, runDw, dh, en.deathFlip);
           } else {
             ctx.fillStyle = "#ff5b5b";
             ctx.fillRect(Math.round(sx), Math.round(en.y + hop), en.w, en.h);
@@ -1294,6 +1292,7 @@
       en.dying = true;
       en.hurtT = 0;
       en.knockDir = knockDir;
+      en.deathFlip = en.vx > 0;
       bonusScore += pts;
       pops.push({ x: en.x + en.w / 2, y: en.y, text: label, life: 1.0 });
       spawnSparks(en.x + en.w / 2, en.y + en.h / 2, "#c6ff00", 8);
